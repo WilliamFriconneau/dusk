@@ -151,6 +151,14 @@ std::filesystem::path host_dir() {
     return std::filesystem::path{basePath};
 }
 
+std::filesystem::path host_path_relative(const std::filesystem::path& path) {
+    const auto dir = host_dir();
+    if (dir.empty()) {
+        return {};
+    }
+    return dir / path;
+}
+
 std::filesystem::path default_data_path(const std::filesystem::path& prefPath) {
 #ifdef __APPLE__
 #if TARGET_OS_IOS && !TARGET_OS_TV

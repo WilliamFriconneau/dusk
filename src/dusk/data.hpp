@@ -28,6 +28,7 @@ struct Paths {
     std::filesystem::path cachePath;
 };
 
+std::filesystem::path host_path_relative(const std::filesystem::path& path);
 Paths initialize_data();
 std::filesystem::path configured_data_path();
 std::filesystem::path cache_path();
