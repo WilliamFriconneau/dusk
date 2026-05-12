@@ -12,6 +12,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <cstdlib>
 #include <system_error>
 #include <vector>
 
@@ -131,6 +132,25 @@ std::filesystem::path base_path_relative(const std::filesystem::path& path) {
     return std::filesystem::path{basePath} / path;
 }
 
+// Returns the real directory containing the running executable/AppImage.
+// On Linux AppImage, $APPIMAGE points to the actual .AppImage file; we use its parent dir
+// because SDL_GetBasePath() returns the ephemeral temp mount dir instead.
+std::filesystem::path host_dir() {
+    if (const char* appimage = std::getenv("APPIMAGE");
+        appimage != nullptr && appimage[0] != '\0') {
+        std::error_code ec;
+        auto dir = std::filesystem::path(appimage).parent_path();
+        if (std::filesystem::is_directory(dir, ec)) {
+            return dir;
+        }
+    }
+    const auto* basePath = SDL_GetBasePath();
+    if (!basePath) {
+        return {};
+    }
+    return std::filesystem::path{basePath};
+}
+
 std::filesystem::path default_data_path(const std::filesystem::path& prefPath) {
 #ifdef __APPLE__
 #if TARGET_OS_IOS && !TARGET_OS_TV
@@ -147,13 +167,14 @@ std::filesystem::path default_data_path(const std::filesystem::path& prefPath) {
 }
 
 std::filesystem::path portable_data_path() {
-    return base_path_relative("data");
+    return host_dir() / "data";
 }
 
 std::vector<std::filesystem::path> descriptor_paths(const std::filesystem::path& prefPath) {
     std::vector<std::filesystem::path> paths;
-    if (const auto basePath = base_path_relative(kLocationDescriptorName); !basePath.empty()) {
-        paths.push_back(basePath);
+    // Check next to the real executable/AppImage first so portable descriptor is found on Linux.
+    if (const auto hostPath = host_dir() / kLocationDescriptorName; !hostPath.empty()) {
+        paths.push_back(hostPath);
     }
     paths.push_back(prefPath / kLocationDescriptorName);
     return paths;
@@ -426,11 +447,10 @@ std::vector<std::filesystem::path> descriptor_write_paths(const std::filesystem:
     }
 
     std::vector<std::filesystem::path> paths;
-#if defined(_WIN32)
-    if (const auto basePath = base_path_relative(kLocationDescriptorName); !basePath.empty()) {
-        paths.push_back(basePath);
+    // Write next to the executable/AppImage when possible (covers Linux AppImage portable mode).
+    if (const auto hostPath = host_dir() / kLocationDescriptorName; !hostPath.empty()) {
+        paths.push_back(hostPath);
     }
-#endif
     paths.push_back(prefPath / kLocationDescriptorName);
     return paths;
 }
