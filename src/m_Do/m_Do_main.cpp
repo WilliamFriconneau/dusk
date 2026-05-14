@@ -621,7 +621,8 @@ int game_main(int argc, char* argv[]) {
         DuskLog.warn("Saved DVD image path failed validation, clearing configured path: {}", p);
         dusk::getSettings().backend.isoPath.setValue("");
         dusk::getSettings().backend.isoVerification.setValue(dusk::DiscVerificationState::Unknown);
-        forcePreLaunchUI = true;
+        // Don't set forcePreLaunchUI here — auto-detect below may find a valid disc,
+        // allowing portable setups (synced across machines) to start without user interaction.
         saveConfigBeforePrelaunch = true;
     }
 
@@ -649,6 +650,8 @@ int game_main(int argc, char* argv[]) {
     }
 
     // Auto-detect a disc image next to the AppImage/executable when none was specified.
+    // The detected path is NOT saved to config so that portable setups work unchanged
+    // when the same data/ directory is used on different machines (e.g. PC and Steam Deck).
     if (!dvd_opened && !parsed_arg_options.count("dvd")) {
         static constexpr std::string_view kDiscExtensions[] = {
             ".rvz", ".iso", ".gcm", ".wia", ".ciso", ".gcz", ".wbfs",
@@ -675,10 +678,9 @@ int game_main(int argc, char* argv[]) {
                     dvd_path = candidate;
                     dvd_opened = aurora_dvd_open(dvd_path.c_str());
                     if (dvd_opened) {
-                        dusk::getSettings().backend.isoPath.setValue(dvd_path);
-                        dusk::getSettings().backend.isoVerification.setValue(
-                            dusk::DiscVerificationState::Unknown);
-                        dusk::config::Save();
+                        // Do not persist the auto-detected path — it is machine-specific.
+                        // The scan runs at every startup so portable copies work across machines.
+                        forcePreLaunchUI = false;
                         dusk::IsGameLaunched = true;
                     }
                     break;
